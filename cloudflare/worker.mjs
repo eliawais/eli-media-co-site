@@ -12,7 +12,7 @@ const services = new Set([
 ]);
 const site = new URL("https://eli-media-co.pages.dev/");
 const maxBytes = 32_000;
-const scriptVersion = "bd21300aa8b38092";
+const scriptVersion = "52054fc0326897ea";
 const siteHeaders = {
   "Content-Security-Policy": "default-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-+MV/y/TERApesHqFGdK1xrNt4bPV7m6QgEfVG8a7Ir4=' 'sha256-LPsQWZZQ5yyw8TyqZtMG5jcdg5Zdlh89+2YJLXN7UDg=' 'sha256-Y6F9ZFfCujRBqQXGdXov1FMhpk396Q/6CTQmR8Ty4dw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; frame-src https://challenges.cloudflare.com https://drive.google.com https://player.vimeo.com https://www.youtube.com https://*.cloudflarestream.com; connect-src 'self' https://vimeo.com https://challenges.cloudflare.com; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
@@ -111,23 +111,25 @@ async function submitLead(request, env, ctx) {
   const lead = normalize(data);
   if (!lead || lead.error) return api(400, { error: lead?.error ?? "Check the form fields and try again." });
   const token = data.turnstile_token;
-  if (typeof token !== "string" || !token || token.length > 2048) {
-    return api(400, { error: "Complete the security check and try again." });
+  if (token != null && (typeof token !== "string" || !token || token.length > 2048)) {
+    return api(400, { error: "The security check was invalid. Please try again." });
   }
 
   try {
-    const ip = request.headers.get("CF-Connecting-IP");
-    if (ip) {
-      const { success } = await env.CONTACT_LIMIT.limit({ key: ip });
-      if (!success) {
-        return api(429, { error: "Too many attempts. Please try again in a minute." },
-          { "Retry-After": "60" });
-      }
+    const key = request.headers.get("CF-Connecting-IP") || "unknown";
+    const allowed = await env.CONTACT_LIMIT.limit({ key });
+    if (!allowed.success) {
+      return api(429, { error: "Too many attempts. Please try again in a minute." },
+        { "Retry-After": "60" });
     }
 
-    if (!env.TURNSTILE_SECRET) throw new Error("Security check unavailable");
-    if (!await verifyContact(token, env)) {
-      return api(403, { error: "The security check expired or was unsuccessful. Please try again." });
+    if (token) {
+      if (!env.TURNSTILE_SECRET) throw new Error("Security check unavailable");
+      if (!await verifyContact(token, env)) {
+        return api(403, { error: "The security check expired or was unsuccessful. Please try again." });
+      }
+    } else if (!(await env.CONTACT_QUICK_LIMIT.limit({ key })).success) {
+      return api(429, { code: "verification_required", error: "A security check is needed before sending." });
     }
 
     lead.created_at = new Date().toISOString();

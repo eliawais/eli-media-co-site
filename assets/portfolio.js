@@ -494,18 +494,11 @@ $("#mailtxt").textContent=EMAIL;
   }).catch(function(error){turnstileReady=null;throw error});
   return turnstileReady;
  }
- if(window.IntersectionObserver){
-  var checkObserver=new IntersectionObserver(function(entries){
-   if(!entries.some(function(entry){return entry.isIntersecting}))return;
-   checkObserver.disconnect();loadTurnstile().catch(function(){});
-  },{rootMargin:"180px"});
-  checkObserver.observe(f);
- }
  async function completeCheck(){
   var widget=await loadTurnstile(),widgetId;
   try{
    return await new Promise(function(resolve,reject){
-    var timer=setTimeout(failed,90000);
+    var timer=setTimeout(failed,45000);
     function failed(){clearTimeout(timer);reject(new Error("Verification incomplete"))}
     try{
      widgetId=widget.render("#contact-check",{
@@ -543,7 +536,7 @@ $("#mailtxt").textContent=EMAIL;
   var body="Name: "+name+"\nEmail: "+email+(phone?"\nPhone: "+phone:"")+"\nNeed: "+payload.service+(payload.company?"\nCompany: "+payload.company:"")+(payload.budget?"\nBudget: "+payload.budget:"")+(payload.deadline?"\nDeadline: "+payload.deadline:"")+(payload.reference_links?"\nReferences: "+payload.reference_links:"")+"\n\n"+msg;
   var mail="mailto:"+EMAIL+"?subject="+encodeURIComponent("New project: "+payload.service)+"&body="+encodeURIComponent(body);
   var label=sb.innerHTML;
-  m.textContent="";sb.disabled=true;sb.textContent="Checking…";
+  m.textContent="";sb.disabled=true;sb.textContent="Sending…";
   function ok(){
    pending=null;
    m.textContent="";
@@ -552,20 +545,27 @@ $("#mailtxt").textContent=EMAIL;
    m.classList.add("err");m.textContent=text+" ";var a=document.createElement("a");
    a.href=mail;a.textContent="Email me directly";a.style.textDecoration="underline";m.appendChild(a);
    if(m.scrollIntoView)m.scrollIntoView({block:"center",behavior:rm?"auto":"smooth"})}
-  try{
-   try{payload.turnstile_token=await completeCheck()}
-   catch(error){fail("The security check couldn’t finish. Please try again.");return}
-   sb.textContent="Sending…";
+  async function send(){
    var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},15000);
    try{
     var response=await fetch(f.action,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload),signal:ctl.signal});
-    var result=await response.json();
-    if(response.ok&&result.received===true){ok();return}
-    if(response.status===409)pending=null;
-    fail(result.error||"The message couldn’t be sent. Please try again.");
-   }catch(error){fail("I couldn’t confirm delivery. Please try again.")}
-   finally{clearTimeout(timer)}
-  }finally{sb.disabled=false;sb.innerHTML=label}
+    return {response:response,result:await response.json()};
+   }finally{clearTimeout(timer)}
+  }
+  try{
+   var outcome=await send();
+   if(outcome.result.code==="verification_required"){
+    sb.textContent="Checking…";
+    try{payload.turnstile_token=await completeCheck()}
+    catch(error){fail("The security check couldn’t finish. Please try again.");return}
+    sb.textContent="Sending…";
+    outcome=await send();
+   }
+   if(outcome.response.ok&&outcome.result.received===true){ok();return}
+   if(outcome.response.status===409)pending=null;
+   fail(outcome.result.error||"The message couldn’t be sent. Please try again.");
+  }catch(error){fail("I couldn’t confirm delivery. Please try again.")}
+  finally{sb.disabled=false;sb.innerHTML=label}
  });
  /* phones: if the keyboard closing shifts the page so the tap never becomes a click, still send */
  (function(){var t0=0,y0=0,clicked=false;
