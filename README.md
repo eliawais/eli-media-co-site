@@ -4,14 +4,16 @@ The public site is [eli-media-co.pages.dev](https://eli-media-co.pages.dev/). Th
 
 ## Source and deployment
 
-- `index.html` holds the portfolio, CSS, and browser JavaScript.
+- `index.html` holds the portfolio and CSS. `assets/portfolio.js` contains the cached browser JavaScript.
 - `cloudflare/pages/_worker.js` forwards requests from the Pages project to the Worker through the `PORTFOLIO` service binding.
 - `cloudflare/worker.mjs` serves the portfolio and handles `POST /api/contact`.
 - `cloudflare/inbox.mjs` serves the private lead inbox through its separate Worker.
 - `cloudflare/leads.sql` and `cloudflare/leads-backup.sql` initialize the two D1 databases. Apply `cloudflare/migrations/001-intake.sql` to both and `cloudflare/migrations/002-email.sql` to the primary.
 - GitHub stores the source. A commit does not publish to Cloudflare by itself.
 
-The deployed Worker is `eli-media-co`. Its module upload uses `cloudflare/worker.mjs` as the main module and the root `index.html` as a `text/plain` module. The binding names are `LEADS` (eli-media-leads), `LEADS_BACKUP` (eli-media-leads-backup), and `CONTACT_LIMIT` (8 requests per 60 seconds per key and Cloudflare location). The scheduled trigger `*/15 * * * *` retries any backup writes that are pending. The Pages project uses a direct upload with an empty asset manifest and `cloudflare/pages/_worker.js` as `_worker.js`. It only needs redeployment when its routing code or Pages settings change. Upload `cloudflare/worker.mjs`, `cloudflare/lead-data.mjs`, `cloudflare/lead-alerts.mjs`, and `index.html` to the portfolio Worker. Upload `cloudflare/inbox.mjs` and `cloudflare/lead-data.mjs` to `eli-media-inbox` with `LEADS`, `LEADS_BACKUP`, and `OWNER_EMAIL` bindings.
+The deployed Worker is `eli-media-co`. Its module upload uses `cloudflare/worker.mjs` as the main module and the root `index.html` as a `text/plain` module. The binding names are `LEADS` (eli-media-leads), `LEADS_BACKUP` (eli-media-leads-backup), and `CONTACT_LIMIT` (8 requests per 60 seconds per key and Cloudflare location). The scheduled trigger `*/15 * * * *` retries any backup writes that are pending. The Pages project uses a direct upload with an empty asset manifest and `cloudflare/pages/_worker.js` as `_worker.js`. It only needs redeployment when its routing code or Pages settings change. Upload `cloudflare/worker.mjs`, `cloudflare/lead-data.mjs`, `cloudflare/lead-alerts.mjs`, `cloudflare/request-body.mjs`, `index.html`, and `assets/portfolio.js` to the portfolio Worker. Upload the HTML and browser JS as `text/plain` module parts. Upload `cloudflare/inbox.mjs`, `cloudflare/lead-data.mjs`, and `cloudflare/request-body.mjs` to `eli-media-inbox` with `LEADS`, `LEADS_BACKUP`, and `OWNER_EMAIL` bindings.
+
+Keep `TURNSTILE_SECRET` as a Worker secret. `index.html` contains the public Turnstile site key. The form token is verified on the Worker before it writes to D1. If inline scripts in `index.html` change, update their SHA-256 hashes in the Worker's Content Security Policy. If `assets/portfolio.js` changes, update its version query in `index.html` and the matching `scriptVersion` in `cloudflare/worker.mjs` to the first 16 characters of its SHA-256 hex digest.
 
 ## Contact inquiries
 

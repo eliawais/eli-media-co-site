@@ -1,4 +1,6 @@
 import portfolio from "../index.html";
+import portfolioScript from "../assets/portfolio.js";
+import { BodyTooLarge, readLimitedText } from "./request-body.mjs";
 import { notifyNewLead, retryLeadAlerts } from "./lead-alerts.mjs";
 import { backupLead, insertLead, leadFields, leadId, retryBackups } from "./lead-data.mjs";
 
@@ -8,7 +10,17 @@ const services = new Set([
   "Long-form video editing", "Short-form video editing", "Thumbnails", "Ads",
   "Growth Plan", "Authority Plan", "Starter Plan",
 ]);
-const maxBytes = 24_000;
+const site = new URL("https://eli-media-co.pages.dev/");
+const maxBytes = 32_000;
+const scriptVersion = "bd21300aa8b38092";
+const siteHeaders = {
+  "Content-Security-Policy": "default-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-+MV/y/TERApesHqFGdK1xrNt4bPV7m6QgEfVG8a7Ir4=' 'sha256-LPsQWZZQ5yyw8TyqZtMG5jcdg5Zdlh89+2YJLXN7UDg=' 'sha256-Y6F9ZFfCujRBqQXGdXov1FMhpk396Q/6CTQmR8Ty4dw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; frame-src https://challenges.cloudflare.com https://drive.google.com https://player.vimeo.com https://www.youtube.com https://*.cloudflarestream.com; connect-src 'self' https://vimeo.com https://challenges.cloudflare.com; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Strict-Transport-Security": "max-age=31536000",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+};
 
 function api(status, body, headers = {}) {
   return Response.json(body, {
@@ -17,31 +29,17 @@ function api(status, body, headers = {}) {
   });
 }
 
-async function readBody(request) {
-  if (!request.body || Number(request.headers.get("content-length")) > maxBytes) {
-    throw new Error("size");
-  }
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let size = 0;
-  let body = "";
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > maxBytes) {
-        throw new Error("size");
-      }
-      body += decoder.decode(value, { stream: true });
-    }
-    return JSON.parse(body + decoder.decode());
-  } catch (error) {
-    await reader.cancel().catch(() => {});
-    throw error;
-  } finally {
-    reader.releaseLock();
-  }
+async function verifyContact(token, env) {
+  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ secret: env.TURNSTILE_SECRET, response: token }),
+    signal: AbortSignal.timeout(6500),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error("Security check unavailable");
+  const result = await response.json();
+  return result.success === true && result.hostname === site.hostname && result.action === "contact";
 }
 
 function normalize(data) {
@@ -94,7 +92,7 @@ async function submitLead(request, env, ctx) {
   if (request.method !== "POST") {
     return api(405, { error: "Method not allowed." }, { Allow: "POST" });
   }
-  if (request.headers.get("Origin") !== new URL(request.url).origin) {
+  if (new URL(request.url).origin !== site.origin || request.headers.get("Origin") !== site.origin) {
     return api(403, { error: "Submit the form from the portfolio." });
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -103,15 +101,19 @@ async function submitLead(request, env, ctx) {
 
   let data;
   try {
-    data = await readBody(request);
+    data = JSON.parse(await readLimitedText(request, maxBytes));
   } catch (error) {
-    return error.message === "size"
+    return error instanceof BodyTooLarge
       ? api(413, { error: "Please shorten your message." })
       : api(400, { error: "Invalid form data." });
   }
   if (data?.contact_ref) return api(400, { error: "Unable to submit this form." });
   const lead = normalize(data);
   if (!lead || lead.error) return api(400, { error: lead?.error ?? "Check the form fields and try again." });
+  const token = data.turnstile_token;
+  if (typeof token !== "string" || !token || token.length > 2048) {
+    return api(400, { error: "Complete the security check and try again." });
+  }
 
   try {
     const ip = request.headers.get("CF-Connecting-IP");
@@ -121,6 +123,11 @@ async function submitLead(request, env, ctx) {
         return api(429, { error: "Too many attempts. Please try again in a minute." },
           { "Retry-After": "60" });
       }
+    }
+
+    if (!env.TURNSTILE_SECRET) throw new Error("Security check unavailable");
+    if (!await verifyContact(token, env)) {
+      return api(403, { error: "The security check expired or was unsuccessful. Please try again." });
     }
 
     lead.created_at = new Date().toISOString();
@@ -147,25 +154,28 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/contact") return submitLead(request, env, ctx);
-    if (url.hostname === "eli-media-co.muhammadawaisj30.workers.dev" &&
-        (request.method === "GET" || request.method === "HEAD")) {
-      const destination = new URL("https://eli-media-co.pages.dev");
+    const readable = request.method === "GET" || request.method === "HEAD";
+    if (url.origin !== site.origin && readable) {
+      const destination = new URL(site);
       destination.pathname = url.pathname;
       destination.search = url.search;
       return Response.redirect(destination, 308);
     }
-    if (url.pathname === "/index.html") return Response.redirect(new URL("/" + url.search, url), 308);
-    if (url.pathname !== "/") return new Response("Page not found", { status: 404 });
-    if (request.method !== "GET" && request.method !== "HEAD") {
-      return new Response("Method not allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+    if (url.pathname === "/index.html" && readable) return Response.redirect(new URL("/" + url.search, site), 308);
+    if (url.pathname !== "/" && url.pathname !== "/assets/portfolio.js") {
+      return new Response("Page not found", { status: 404, headers: siteHeaders });
     }
-    return new Response(request.method === "GET" ? portfolio : null, {
+    if (!readable) {
+      return new Response("Method not allowed", { status: 405, headers: { ...siteHeaders, Allow: "GET, HEAD" } });
+    }
+
+    const isScript = url.pathname === "/assets/portfolio.js";
+    const immutable = isScript && url.searchParams.get("v") === scriptVersion;
+    return new Response(request.method === "HEAD" ? null : isScript ? portfolioScript : portfolio, {
       headers: {
-        "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300",
-        "Referrer-Policy": "strict-origin-when-cross-origin",
-        "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY",
+        ...siteHeaders,
+        "Content-Type": isScript ? "text/javascript; charset=utf-8" : "text/html; charset=utf-8",
+        "Cache-Control": immutable ? "public, max-age=31536000, immutable" : isScript ? "no-cache" : "public, max-age=300",
       },
     });
   },

@@ -1,4 +1,5 @@
 import { backupLead, leadId, statuses } from "./lead-data.mjs";
+import { BodyTooLarge, readLimitedText } from "./request-body.mjs";
 
 const inbox = "https://eli-media-inbox.muhammadawaisj30.workers.dev";
 const pageSize = 20;
@@ -7,6 +8,8 @@ const securityHeaders = {
   "Cache-Control": "private, no-store",
   "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "Referrer-Policy": "no-referrer",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Strict-Transport-Security": "max-age=31536000",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "X-Robots-Tag": "noindex, nofollow",
@@ -97,7 +100,8 @@ async function listLeads(url, env) {
     ">" + (s || "All") + "</a>",
   ).join("");
   const flash = { saved: "Status saved.", conflict: "The status changed in another tab. Review the latest status and try again." };
-  const note = flash[url.searchParams.get("result")];
+  const result = url.searchParams.get("result");
+  const note = Object.hasOwn(flash, result) ? flash[result] : "";
   const footer = (page > 1 ? '<a href="' + escape(address(status, page - 1)) + '">Previous page</a>' : "") +
     (results.length > pageSize ? '<a href="' + escape(address(status, page + 1)) + '">Next page</a>' : "");
   return html('<header><h1>Lead inbox</h1><a href="/cdn-cgi/access/logout">Sign out</a></header>' +
@@ -109,11 +113,15 @@ async function listLeads(url, env) {
 
 async function updateStatus(request, env, ctx, id) {
   if (request.headers.get("Origin") !== inbox) return html("<h1>Request blocked</h1>", 403);
-  if (!request.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded") ||
-      Number(request.headers.get("Content-Length")) > 1024) {
-    return html("<h1>Invalid status request</h1>", 400);
+  if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/x-www-form-urlencoded") {
+    return html("<h1>Invalid status request</h1>", 415);
   }
-  const params = new URLSearchParams(await request.text());
+  let params;
+  try {
+    params = new URLSearchParams(await readLimitedText(request, 1024));
+  } catch (error) {
+    return html("<h1>Invalid status request</h1>", error instanceof BodyTooLarge ? 413 : 400);
+  }
   const status = params.get("status");
   const version = Number(params.get("version"));
   if (!statuses.includes(status) || !/^\d+$/.test(params.get("version") ?? "") ||
