@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="canonical" href="https://eli-media-co.muhammadawaisj30.workers.dev/">
+<meta property="og:url" content="https://eli-media-co.muhammadawaisj30.workers.dev/">
+<script>if(location.hostname==="eliawais.github.io"){location.replace("https://eli-media-co.muhammadawaisj30.workers.dev/"+location.search+location.hash)}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eli Media Co. | Short-Form, Ads &amp; YouTube Video Editing</title>
 <meta name="description" content="Eli Media Co. edits short-form videos, UGC ads and YouTube videos for creators and brands. 150+ videos delivered and 11M+ views.">
@@ -125,10 +128,12 @@ nav a.cta:hover{background:var(--accent2)}
 .frame::after{bottom:12px;right:12px;border-left:0;border-top:0;border-bottom-right-radius:8px}
 .vid:hover .frame,.th:hover .frame{border-color:var(--accent)}
 .vid:hover .frame::before,.vid:hover .frame::after,.th:hover .frame::before,.th:hover .frame::after{width:30px;height:30px}
-.frame iframe{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);border:0;display:block;background:#000;z-index:2}
+.frame iframe,.frame video{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);border:0;display:block;background:#000;z-index:2}
 .play{width:60px;height:60px;border-radius:50%;background:var(--accent);display:grid;place-items:center;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
 .play::after{content:"";margin-left:4px;border:9px solid transparent;border-left:15px solid #1a1a1a;border-right:0}
 .vid:hover .play{transform:scale(1.12)}
+.vid-trigger{position:absolute;inset:0;width:100%;border:0;background:transparent;z-index:1;cursor:pointer}
+.vid-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:inherit}
 .frame small{position:absolute;left:18px;bottom:14px;color:var(--muted);font:400 12px var(--mono)}
 .cap{margin-top:14px;font:600 17px "Public Sans",sans-serif}
 .cap span{display:block;font:400 14px "Public Sans",sans-serif;color:var(--muted);margin-top:2px}
@@ -1125,15 +1130,14 @@ html.lb-lock{overflow:hidden}
    <div class="links"><div class="mailrow" id="mail"><span class="mi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3.5 7.5l8.5 6 8.5-6"/></svg></span><span id="mailtxt"></span><button type="button" class="copybtn" id="copyMail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15"/></svg><span>Copy email address</span></button></div></div>
    <div class="soc" data-soc></div>
   </div>
-  <form id="f" name="contact" method="POST" data-netlify="true" netlify-honeypot="contact_ref" novalidate>
-   <input type="hidden" name="form-name" value="contact">
+  <form id="f" name="contact" method="POST" action="/api/contact" novalidate>
    <div class="fbody" id="fbody">
    <div class="fhead"><h3>Tell me about your project</h3><p>The more detail you share, the better the quote.</p></div>
    <div class="two">
-    <label class="fld"><span>Name</span><input name="name" placeholder="Your name" required autocomplete="name"></label>
-    <label class="fld"><span>Email</span><input name="email" type="email" placeholder="you@email.com" required autocomplete="email"></label>
+    <label class="fld"><span>Name</span><input name="name" maxlength="120" placeholder="Your name" required autocomplete="name"></label>
+    <label class="fld"><span>Email</span><input name="email" maxlength="254" type="email" placeholder="you@email.com" required autocomplete="email"></label>
    </div>
-   <label class="fld"><span>Phone <em class="opt">(optional)</em></span><input name="phone" type="tel" inputmode="tel" placeholder="+1 555 000 0000" autocomplete="tel"></label>
+   <label class="fld"><span>Phone <em class="opt">(optional)</em></span><input name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+1 555 000 0000" autocomplete="tel"></label>
    <div class="fld"><span id="needlbl">What do you need?</span>
     <div class="dd" id="dd">
      <button type="button" class="dd-btn empty" id="ddb" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="needlbl ddv"><span id="ddv">Select an option</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -1141,8 +1145,9 @@ html.lb-lock{overflow:hidden}
      <input type="hidden" name="need" id="need" value="">
     </div>
    </div>
-   <label class="fld"><span>Message</span><textarea name="message" placeholder="What are you making? Add the video length, your deadline and any reference links." required></textarea></label>
+   <label class="fld"><span>Message</span><textarea name="message" maxlength="4000" placeholder="What are you making? Add the video length, your deadline and any reference links." required></textarea></label>
    <input class="hp" name="contact_ref" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" data-lpignore="true" data-1p-ignore="true">
+   <p class="muted" style="font-size:.82rem">I’ll use these details to respond to your inquiry. Please leave out passwords and payment details.</p>
    <div id="msg" role="status" aria-live="polite"></div>
    <button class="btn fill solid" type="submit">Send message</button>
    </div>
@@ -1172,12 +1177,9 @@ html.lb-lock{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.18/dist/lenis.min.js"></script>
 <script>
 /* ===== EDIT HERE =====
-   Videos are Google Drive files: put the file ID (the part after /file/d/ in a share link) in "drive".
-   The file must be shared as "Anyone with the link". */
+   Use "stream" for a Cloudflare Stream customer URL ending in the video UID, or "mp4" for a direct HTTPS file.
+   Use "poster" for a dedicated cover image. Existing Drive entries use their public file IDs. */
 var EMAIL="muhammadawaisj30@gmail.com";
-var FORM_ENDPOINT=""; /* empty = the form opens the visitor's email app with the message filled in.
-                         On Netlify: set to "/" (Netlify Forms picks up the form named "contact"). See README.md.
-                         Later: paste a form service URL here (Formspree, Formboost, Netlify Forms) to receive messages directly. */
 var PHOTO=""; /* your photo: a file name next to index.html (for example "eli.jpg"). Empty shows the EA monogram. */
 var LONG=[
  {drive:"1PIg_GuGOqCUq0bYlao7j7nxEgbckIc-E",title:"Is Paraguay South America’s most stable country?",meta:"YouTube documentary"},
@@ -1221,7 +1223,19 @@ var $=function(s){return document.querySelector(s)},$$=function(s){return docume
 var reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 var fine=matchMedia("(hover: hover) and (pointer: fine)").matches;
 
+function streamBase(v){
+ if(!v.stream)return "";
+ try{
+  var url=new URL(v.stream);
+  if(url.protocol==="https:"&&/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(url.hostname)&&/^\/[a-f0-9]{32}\/?$/i.test(url.pathname))return url.origin+url.pathname.replace(/\/$/,"")
+ }catch(e){}
+ return ""}
 function thumb(b,v){
+ var stream=streamBase(v),cover=v.poster||(stream?stream+"/thumbnails/thumbnail.jpg?width=720":"");
+ if(cover){
+  var image=new Image(),frame=b.querySelector(".frame");
+  image.onload=function(){if(b.classList.contains("lift"))return;frame.style.backgroundImage='url("'+cover+'")';frame.classList.add("has-thumb")};
+  image.src=cover;return}
  if(v.drive){
   /* Google sometimes refuses a cover request; try other sizes and hosts before giving up */
   var f0=b.querySelector(".frame"),w0=b.classList.contains("short")?520:960,id0=v.drive,tries=[
@@ -1266,15 +1280,46 @@ function fsButton(fr,b){
  s.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();e.stopPropagation();fsToggle(fr,b)}});
  fr.appendChild(s)}
 addEventListener("keydown",function(e){if(e.key==="Escape"&&XS)xpClose()});
+var stopCurrent=null,coverJobs=new WeakMap();
+var coverObserver=window.IntersectionObserver?new IntersectionObserver(function(entries){
+ entries.forEach(function(entry){if(!entry.isIntersecting)return;coverObserver.unobserve(entry.target);coverJobs.get(entry.target)();coverJobs.delete(entry.target)})
+},{rootMargin:"240px"}):null;
 function card(v,cls){
- var b=document.createElement("button"),has=!!(v.vimeo||v.id||v.drive);b.className="vid "+cls;b.type="button";b.dataset.cur=has?"Play":"Soon";
- b.innerHTML='<div class="frame"><span class="play"></span>'+(has?'':'<small>Video link to be added</small>')+'</div><div class="cap">'+v.title+(v.meta?'<span>'+v.meta+'</span>':'')+'</div>';
- if(has)b.onclick=function(){b.classList.add("lift");
-  var src=v.drive?"https://drive.google.com/file/d/"+v.drive+"/preview":v.vimeo?"https://player.vimeo.com/video/"+v.vimeo+"?autoplay=1&title=0&byline=0&portrait=0&dnt=1":"https://www.youtube.com/embed/"+v.id+"?rel=0&modestbranding=1&playsinline=1&autoplay=1";
-  var fr=b.querySelector(".frame");fr.classList.remove("has-thumb");fr.style.background="#000";
-  fr.innerHTML='<iframe src="'+src+'" title="'+v.title+'" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>';
-  fr.classList.add("fsable");fsButton(fr,b);b.onclick=null;b.removeAttribute("data-cur")};
- thumb(b,v);return b}
+ var b=document.createElement("article"),stream=streamBase(v),has=!!(stream||v.mp4||v.vimeo||v.id||v.drive);
+ b.className="vid "+cls;b.dataset.cur=has?"Play":"Soon";
+ b.innerHTML='<div class="frame"><span class="play"></span>'+(has?'':'<small>Video link to be added</small>')+'</div><div class="cap"></div>';
+ var cap=b.querySelector(".cap");cap.textContent=v.title;
+ if(v.meta){var tag=document.createElement("span");tag.textContent=v.meta;cap.appendChild(tag)}
+ var fr=b.querySelector(".frame"),trigger=document.createElement("button");
+ if(has){
+  trigger.className="vid-trigger";trigger.type="button";trigger.setAttribute("aria-label","Play "+v.title);fr.appendChild(trigger);
+  trigger.onclick=function(){
+   if(stopCurrent)stopCurrent();
+   b.classList.add("lift");b.removeAttribute("data-cur");
+   var placeholder=Array.from(fr.childNodes),oldBackground=fr.style.backgroundImage,hadCover=fr.classList.contains("has-thumb");
+   var player=document.createElement(v.mp4&&!stream?"video":"iframe");
+   if(player.tagName==="VIDEO"){
+    player.controls=true;player.playsInline=true;player.preload="metadata";player.autoplay=true;
+    player.src=v.mp4;player.setAttribute("aria-label",v.title);
+   }else{
+    player.src=stream?stream+"/iframe?autoplay=true":v.drive?"https://drive.google.com/file/d/"+v.drive+"/preview":v.vimeo?"https://player.vimeo.com/video/"+v.vimeo+"?autoplay=1&title=0&byline=0&portrait=0&dnt=1":"https://www.youtube.com/embed/"+v.id+"?rel=0&modestbranding=1&playsinline=1&autoplay=1";
+    player.title=v.title;player.allow="autoplay; fullscreen; picture-in-picture; encrypted-media";
+    player.referrerPolicy="strict-origin-when-cross-origin";player.allowFullscreen=true;
+   }
+   fr.classList.remove("has-thumb");fr.style.backgroundImage="none";fr.replaceChildren(player);
+   fr.classList.add("fsable");fsButton(fr,b);
+   if(!v.mp4||stream){fr.querySelector(".fsb").focus({preventScroll:true})}
+   stopCurrent=function(){
+    if(XS&&XS.b===b)xpClose();
+    if(player.tagName==="VIDEO")player.pause();
+    fr.replaceChildren.apply(fr,placeholder);fr.classList.remove("fsable");fr.style.backgroundImage=oldBackground;
+    fr.classList.toggle("has-thumb",hadCover);b.classList.remove("lift");b.dataset.cur="Play";stopCurrent=null
+   }
+  }
+ }
+ if(coverObserver){coverJobs.set(b,function(){if(!b.classList.contains("lift"))thumb(b,v)});coverObserver.observe(b)}
+ else thumb(b,v);
+ return b}
 LONG.forEach(function(v){$("#g-long").appendChild(card(v,"long"))});
 SHORTS.forEach(function(v){$("#g-short").appendChild(card(v,"short"))});
 ADS.forEach(function(v){$("#g-ads").appendChild(card(v,"short"))});
@@ -1292,6 +1337,7 @@ if(PHOTO){$("#pic").innerHTML='<img src="'+PHOTO+'" alt="Eli Awais">'}
 })();
 
 $$(".tabs button").forEach(function(t){t.onclick=function(){
+ if(t.getAttribute("aria-selected")!=="true"&&stopCurrent)stopCurrent();
  $$(".tabs button").forEach(function(x){x.setAttribute("aria-selected",x===t)});
  ["long","short","ads"].forEach(function(k){$("#g-"+k).hidden=(k!==t.dataset.t)})}});
 
@@ -1584,7 +1630,7 @@ if(window.IntersectionObserver)new IntersectionObserver(function(en){document.do
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(EMAIL).then(function(){done(true)},legacy);else legacy()})
 })();
 
-/* contact form: opens the visitor's email app with the message filled in */
+/* Contact form: confirmation follows a successful server-side save. */
 $("#mailtxt").textContent=EMAIL;
 (function(){
  var f=$("#f"),fb=$("#fbody"),ft=$("#fthanks"),m=$("#msg"),sb=f.querySelector('button[type="submit"]');
@@ -1603,41 +1649,11 @@ $("#mailtxt").textContent=EMAIL;
  $("#ddl").addEventListener("click",function(){setTimeout(function(){if(f.need.value){clearBad(fld(f.need));m.textContent="";m.classList.remove("err")}},0)});
  $("#again").addEventListener("click",function(){m.textContent="";m.classList.remove("err");swap(ft,fb,function(){f.name.focus({preventScroll:true})})});
 
- /* reliable delivery: the message is saved first, sent at once, and any hiccup is retried silently in the background (never shown to the visitor) */
- var QK="fq1",Q=[];
- try{Q=(JSON.parse(localStorage.getItem(QK)||"[]")||[]).map(function(x){return {d:x.d}})}catch(e){Q=[]}
- function qsave(){try{localStorage.setItem(QK,JSON.stringify(Q.map(function(it){return {d:it.d}})))}catch(e){}}
- function enc(d){var p=new URLSearchParams();Object.keys(d).forEach(function(k){p.append(k,d[k])});return p}
- function post(d,opts,ms){
-  var ctl=window.AbortController?new AbortController():null,to=setTimeout(function(){if(ctl)ctl.abort()},ms);
-  opts.method="POST";opts.body=enc(d);opts.keepalive=true;if(ctl)opts.signal=ctl.signal;
-  return fetch(FORM_ENDPOINT,opts).then(function(r){clearTimeout(to);return r},function(e){clearTimeout(to);throw e})}
- function attempt(it){
-  return post(it.d,{headers:{"Accept":"application/json"}},8000).then(function(r){
-    if(r.ok||r.status===202||r.type==="opaque")return "ok";
-    if(r.status>=400&&r.status<500&&r.status!==429&&r.status!==408)return "rejected";
-    return "later"},
-   function(){return post(it.d,{mode:"no-cors"},8000).then(function(){return "ok"},function(){return "later"})})}
- function qdone(it){var i=Q.indexOf(it);if(i>-1)Q.splice(i,1);qsave()}
- function run(it){
-  if(!FORM_ENDPOINT)return Promise.resolve("busy");
-  if(it.busy||Q.indexOf(it)<0)return Promise.resolve("busy");
-  it.busy=true;
-  return attempt(it).then(function(res){
-   it.busy=false;
-   if(res==="later"){it.n=(it.n||0)+1;setTimeout(function(){run(it)},Math.min(60000,2000*Math.pow(2,it.n)))}
-   else qdone(it);
-   return res})}
- function flushAll(){Q.slice().forEach(run)}
- window.addEventListener("online",flushAll);
- document.addEventListener("visibilitychange",function(){
-  if(document.visibilityState==="visible"){flushAll();return}
-  if(navigator.sendBeacon)Q.slice().forEach(function(it){if(!it.busy){try{if(navigator.sendBeacon(FORM_ENDPOINT,enc(it.d)))qdone(it)}catch(e){}}})});
- setTimeout(flushAll,1500);
+ var pending=null;
  f.addEventListener("submit",function(e){
   e.preventDefault();
   if(sb.disabled)return;
-  var bad=[],list=[],first=null,name=f.name.value.trim(),email=f.email.value.trim(),phone=f.phone.value.trim(),msg=f.message.value.trim();
+  var list=[],first=null,name=f.name.value.trim(),email=f.email.value.trim(),phone=f.phone.value.trim(),msg=f.message.value.trim();
   ["name","email","message","phone"].forEach(function(n){clearBad(fld(f[n]))});clearBad(fld(f.need));
   if(!name){mark(fld(f.name),"Please enter your name.");list.push("Name");first=first||f.name}
   if(!email){mark(fld(f.email),"Please enter your email.");list.push("Email");first=first||f.email}
@@ -1647,23 +1663,30 @@ $("#mailtxt").textContent=EMAIL;
   if(!msg){mark(fld(f.message),"Please tell me about your project.");list.push("Message");first=first||f.message}
   if(list.length){m.classList.add("err");m.textContent="Please fill in these fields: "+list.join(", ")+".";if(first)first.focus({preventScroll:false});return}
   m.classList.remove("err");
-  var d={"form-name":"contact",name:name,email:email,need:f.need.value,message:msg,_subject:"New project: "+f.need.value,_replyto:email};if(phone)d.phone=phone;
-  var body="Name: "+name+"\nEmail: "+email+(phone?"\nPhone: "+phone:"")+"\nNeed: "+d.need+"\n\n"+msg,mail="mailto:"+EMAIL+"?subject="+encodeURIComponent("New project: "+d.need)+"&body="+encodeURIComponent(body);
-  if(!FORM_ENDPOINT){location.href=mail;ok();return}
-  var label=sb.innerHTML;d.ref=Date.now().toString(36)+Math.random().toString(36).slice(2,7);if(f.contact_ref.value)d.contact_ref=f.contact_ref.value;
-  m.classList.remove("err");m.textContent="";sb.disabled=true;sb.textContent="Sending\u2026";
+  var payload={name:name,email:email,phone:phone,service:f.need.value,message:msg,contact_ref:f.contact_ref.value};
+  var fingerprint=JSON.stringify(payload);
+  if(!pending||pending.fingerprint!==fingerprint){pending={id:crypto.randomUUID(),fingerprint:fingerprint}}
+  payload.id=pending.id;
+  var body="Name: "+name+"\nEmail: "+email+(phone?"\nPhone: "+phone:"")+"\nNeed: "+payload.service+"\n\n"+msg;
+  var mail="mailto:"+EMAIL+"?subject="+encodeURIComponent("New project: "+payload.service)+"&body="+encodeURIComponent(body);
+  var label=sb.innerHTML;
+  m.textContent="";sb.disabled=true;sb.textContent="Sending…";
+  var ctl=new AbortController(),timer=setTimeout(function(){ctl.abort()},12000);
   function ok(){
+   pending=null;
    m.textContent="";
    swap(fb,ft,function(){f.reset();f.need.value="";$("#ddv").textContent="Select an option";$("#ddb").classList.add("empty");[].slice.call(document.querySelectorAll("#ddl [role=option]")).forEach(function(o){o.setAttribute("aria-selected","false")});ft.focus({preventScroll:true})})}
-  function fail(){
-   m.classList.add("err");m.textContent="Sorry, that didn\u2019t send. Please try again, or ";var a=document.createElement("a");a.href=mail;a.textContent="email me directly";a.style.textDecoration="underline";m.appendChild(a);m.appendChild(document.createTextNode("."));
+  function fail(text){
+   m.classList.add("err");m.textContent=text+" ";var a=document.createElement("a");
+   a.href=mail;a.textContent="Email me directly";a.style.textDecoration="underline";m.appendChild(a);
    if(m.scrollIntoView)m.scrollIntoView({block:"center",behavior:rm?"auto":"smooth"})}
-  if(navigator.onLine===false){fail();sb.disabled=false;sb.innerHTML=label;return}
-  var it={d:d};Q.push(it);qsave();
-  /* wait at most ~1.5s for the server; if it has not answered by then it is already on its way, so show success (the send keeps going in the background) */
-  Promise.race([run(it),new Promise(function(res){setTimeout(function(){res("slow")},1500)})])
-   .then(function(res){res==="rejected"?fail():ok()})
-   .then(function(){sb.disabled=false;sb.innerHTML=label})});
+  fetch(f.action,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(payload),signal:ctl.signal})
+   .then(function(response){return response.json().then(function(result){
+    if(response.ok&&result.received===true){ok();return}
+    if(response.status===409)pending=null;
+    fail(result.error||"The message couldn’t be sent. Please try again.")})})
+   .catch(function(){fail("I couldn’t confirm delivery. Please try again.")})
+   .finally(function(){clearTimeout(timer);sb.disabled=false;sb.innerHTML=label})});
  /* phones: if the keyboard closing shifts the page so the tap never becomes a click, still send */
  (function(){var t0=0,y0=0,clicked=false;
   sb.addEventListener("touchstart",function(e){t0=Date.now();y0=e.touches[0].clientY;clicked=false},{passive:true});
