@@ -1,6 +1,6 @@
 
 /* ===== EDIT HERE =====
-   Use "stream" for a Cloudflare Stream customer URL ending in the video UID, or "mp4" for a direct HTTPS file.
+   Use "mux" for a public Mux playback ID, "stream" for a Cloudflare Stream URL, or "mp4" for a direct HTTPS file.
    Use "poster" for a dedicated cover image. Existing Drive entries use their public file IDs. */
 var EMAIL="muhammadawaisj30@gmail.com";
 var PHOTO=""; /* your photo: a file name next to index.html (for example "eli.jpg"). Empty shows the EA monogram. */
@@ -13,11 +13,11 @@ var LONG=[
  {drive:"1S0JjaZdcoPjq6uKzbSTrpzxM9yUuQEkj",title:"Drive a beater",meta:"Talking head with b-roll"},
  {drive:"1sYhExG8cbe87hgSxq37JuqyosrX0sLBy",title:"I tried YouTube Shorts for 7 days",meta:"YouTube explainer"},
  {drive:"10Lxb5dIl4z9j__aYsqXy8LPabG4A7DV1",title:"How I booked 200+ meetings",meta:"Founder talking head"},
- {drive:"1Nnm8yAXGh4CdIyi7SMr_Sj8rLthBZagI",title:"Sales video with kinetic type",meta:"VSL edit"}
+ {featured:true,drive:"1Nnm8yAXGh4CdIyi7SMr_Sj8rLthBZagI",title:"Sales video with kinetic type",meta:"VSL edit"}
 ];
 var SHORTS=[
  {drive:"1KjnY9j_EumXioYtbPKacZNPOv6POxuzn",title:"Overhead cooking setup",meta:"Creator short"},
- {drive:"1G0CUU5F0P4kmpukw2XN0a9ekUhfpKrc-",title:"Peptide science explainer",meta:"Health creator"},
+ {featured:true,drive:"1G0CUU5F0P4kmpukw2XN0a9ekUhfpKrc-",title:"Peptide science explainer",meta:"Health creator"},
  {drive:"1wCqxWru-qGhPJtAzj3kfvSKRJxEygz_-",title:"Podcast clip",meta:"Podcast to shorts"},
  {drive:"18Mlpw94BccSgzl1wjf--dqgLo7qvtvSv",title:"AI UGC short",meta:"AI presenter"},
  {drive:"1VWYBTm7zCLDg4wjnJbyVBFN9gOHBSpGz",title:"Lifestyle short",meta:"AI presenter"},
@@ -26,7 +26,7 @@ var SHORTS=[
 var ADS=[
  {drive:"1AGpuyAcouS8hw3Qhf7THpbjDVg6sElL1",title:"Collagen ad",meta:"Supplement brand"},
  {drive:"1188xqlBUj-HovMgOGtLMrD0Q1ndnVgHh",title:"Lip care ad",meta:"Skincare"},
- {drive:"1WCcjq7TJWrUedOsi5fUmCKL0zEyrmAxL",title:"Beauty UGC ad",meta:"Product demo"},
+ {featured:true,drive:"1WCcjq7TJWrUedOsi5fUmCKL0zEyrmAxL",title:"Beauty UGC ad",meta:"Product demo"},
  {drive:"15xpQXSQQi5W7imM51Dz1TvY_IYmz6egT",title:"In-car UGC ad",meta:"Testimonial style"},
  {drive:"1eqdpCS5UMjnn60IhdCV2W3BsmAfAk67E",title:"Usecaller app ad",meta:"App install"},
  {drive:"1s4yzCDyJ3gLagSjLKnNnsamEmOhnJQOv",title:"SFX Funded ad",meta:"Talking head"},
@@ -53,8 +53,15 @@ function streamBase(v){
   if(url.protocol==="https:"&&/^customer-[a-z0-9]+\.cloudflarestream\.com$/i.test(url.hostname)&&/^\/[a-f0-9]{32}\/?$/i.test(url.pathname))return url.origin+url.pathname.replace(/\/$/,"")
  }catch(e){}
  return ""}
+function muxPlayback(v){return typeof v.mux==="string"&&/^[A-Za-z0-9_-]{8,100}$/.test(v.mux)?v.mux:""}
+var warmOrigins=new Set();
+function preconnect(origin){
+ if(!origin||warmOrigins.has(origin))return;
+ var hint=document.createElement("link");hint.rel="preconnect";hint.href=origin;document.head.appendChild(hint);warmOrigins.add(origin)
+}
 function thumb(b,v){
- var stream=streamBase(v),cover=v.poster||(stream?stream+"/thumbnails/thumbnail.jpg?width=720":"");
+ var stream=streamBase(v),mux=muxPlayback(v);
+ var cover=v.poster||(mux?"https://image.mux.com/"+mux+"/thumbnail.webp?width=720":stream?stream+"/thumbnails/thumbnail.jpg?width=720":"");
  if(cover){
   var image=new Image(),frame=b.querySelector(".frame");
   image.onload=function(){if(b.classList.contains("lift"))return;frame.style.backgroundImage='url("'+cover+'")';frame.classList.add("has-thumb")};
@@ -66,7 +73,7 @@ function thumb(b,v){
    "https://drive.google.com/thumbnail?id="+id0+"&sz=w480","https://lh3.googleusercontent.com/d/"+id0+"=w480"],n0=0;
   (function next(){if(n0>=tries.length)return;var u0=tries[n0++],i0=new Image();
    i0.onload=function(){if(b.classList.contains("lift"))return;f0.style.backgroundImage='url("'+u0+'")';f0.classList.add("has-thumb")};
-   i0.onerror=function(){setTimeout(next,400+Math.random()*900)};i0.src=u0})();
+   i0.onerror=next;i0.decoding="async";i0.src=u0})();
   return}
  if(!v.vimeo||!window.fetch)return;
  fetch("https://vimeo.com/api/oembed.json?width=960&url="+encodeURIComponent("https://vimeo.com/"+v.vimeo)).then(function(r){return r.json()}).then(function(d){
@@ -108,31 +115,41 @@ var coverObserver=window.IntersectionObserver?new IntersectionObserver(function(
  entries.forEach(function(entry){if(!entry.isIntersecting)return;coverObserver.unobserve(entry.target);coverJobs.get(entry.target)();coverJobs.delete(entry.target)})
 },{rootMargin:"240px"}):null;
 function card(v,cls){
- var b=document.createElement("article"),stream=streamBase(v),has=!!(stream||v.mp4||v.vimeo||v.id||v.drive);
+ var b=document.createElement("article"),stream=streamBase(v),mux=muxPlayback(v),has=!!(mux||stream||v.mp4||v.vimeo||v.id||v.drive);
  b.className="vid "+cls;b.dataset.cur=has?"Play":"Soon";
  b.innerHTML='<div class="frame"><span class="play"></span>'+(has?'':'<small>Video link to be added</small>')+'</div><div class="cap"></div>';
  var cap=b.querySelector(".cap");cap.textContent=v.title;
  if(v.meta){var tag=document.createElement("span");tag.textContent=v.meta;cap.appendChild(tag)}
  var fr=b.querySelector(".frame"),trigger=document.createElement("button");
  if(has){
+  var playerOrigin=mux?"https://player.mux.com":stream?new URL(stream).origin:v.mp4?"":v.drive?"https://drive.google.com":v.vimeo?"https://player.vimeo.com":"https://www.youtube.com";
+  ["pointerenter","focus","touchstart"].forEach(function(event){trigger.addEventListener(event,function(){preconnect(playerOrigin)},{once:true,passive:true})});
   trigger.className="vid-trigger";trigger.type="button";trigger.setAttribute("aria-label","Play "+v.title);fr.appendChild(trigger);
   trigger.onclick=function(){
    if(stopCurrent)stopCurrent();
    b.classList.add("lift");b.removeAttribute("data-cur");
    var placeholder=Array.from(fr.childNodes),oldBackground=fr.style.backgroundImage,hadCover=fr.classList.contains("has-thumb");
-   var player=document.createElement(v.mp4&&!stream?"video":"iframe");
+   var player=document.createElement(v.mp4&&!stream&&!mux?"video":"iframe");
    if(player.tagName==="VIDEO"){
     player.controls=true;player.playsInline=true;player.preload="metadata";player.autoplay=true;
     player.src=v.mp4;player.setAttribute("aria-label",v.title);
    }else{
-    player.src=stream?stream+"/iframe?autoplay=true":v.drive?"https://drive.google.com/file/d/"+v.drive+"/preview":v.vimeo?"https://player.vimeo.com/video/"+v.vimeo+"?autoplay=1&title=0&byline=0&portrait=0&dnt=1":"https://www.youtube.com/embed/"+v.id+"?rel=0&modestbranding=1&playsinline=1&autoplay=1";
+    player.src=mux?"https://player.mux.com/"+mux+"?autoplay=1":stream?stream+"/iframe?autoplay=true":v.drive?"https://drive.google.com/file/d/"+v.drive+"/preview":v.vimeo?"https://player.vimeo.com/video/"+v.vimeo+"?autoplay=1&title=0&byline=0&portrait=0&dnt=1":"https://www.youtube.com/embed/"+v.id+"?rel=0&modestbranding=1&playsinline=1&autoplay=1";
     player.title=v.title;player.allow="autoplay; fullscreen; picture-in-picture; encrypted-media";
     player.referrerPolicy="strict-origin-when-cross-origin";player.allowFullscreen=true;
    }
    fr.classList.remove("has-thumb");fr.style.backgroundImage="none";fr.replaceChildren(player);
    fr.classList.add("fsable");fsButton(fr,b);
-   if(!v.mp4||stream){fr.querySelector(".fsb").focus({preventScroll:true})}
+   if(player.tagName==="IFRAME"){fr.querySelector(".fsb").focus({preventScroll:true})}
+   var fallback;
+   if(v.drive){
+    fallback=document.createElement("a");fallback.className="video-source";
+    fallback.href="https://drive.google.com/file/d/"+v.drive+"/view";
+    fallback.target="_blank";fallback.rel="noopener noreferrer";fallback.textContent="Open in Drive";
+    fallback.setAttribute("aria-label","Open "+v.title+" in Drive");b.appendChild(fallback);
+   }
    stopCurrent=function(){
+    if(fallback)fallback.remove();
     if(XS&&XS.b===b)xpClose();
     if(player.tagName==="VIDEO")player.pause();
     fr.replaceChildren.apply(fr,placeholder);fr.classList.remove("fsable");fr.style.backgroundImage=oldBackground;
@@ -143,9 +160,19 @@ function card(v,cls){
  if(coverObserver){coverJobs.set(b,function(){if(!b.classList.contains("lift"))thumb(b,v)});coverObserver.observe(b)}
  else thumb(b,v);
  return b}
-LONG.forEach(function(v){$("#g-long").appendChild(card(v,"long"))});
-SHORTS.forEach(function(v){$("#g-short").appendChild(card(v,"short"))});
-ADS.forEach(function(v){$("#g-ads").appendChild(card(v,"short"))});
+[[LONG,"long","long"],[SHORTS,"short","short"],[ADS,"ads","short"]].forEach(function(group){
+ group[0].forEach(function(v){
+  $("#g-"+group[1]).appendChild(card(v,group[2]));
+  if(v.featured)$("#g-featured").appendChild(card(v,group[2]));
+ });
+});
+if(window.IntersectionObserver){
+ var featuredObserver=new IntersectionObserver(function(entries){
+  if(!entries.some(function(entry){return entry.isIntersecting}))return;
+  featuredObserver.disconnect();preconnect("https://drive.google.com");
+ },{rootMargin:"400px"});
+ featuredObserver.observe($("#work"));
+}
 if(PHOTO){$("#pic").innerHTML='<img src="'+PHOTO+'" alt="Eli Awais">'}
 
 /* results: numbers count up once when they scroll into view */
@@ -167,6 +194,7 @@ function activateWorkTab(tab){
   item.setAttribute("aria-selected",chosen);item.tabIndex=chosen?0:-1;
   $("#g-"+item.dataset.t).hidden=!chosen;
  });
+ placeTab(tab);
 }
 workTabs.forEach(function(tab,index){
  tab.addEventListener("click",function(){activateWorkTab(tab)});
@@ -247,7 +275,7 @@ function placeTab(b,inst){
  tind.style.width=b.offsetWidth+"px";tind.style.height=b.offsetHeight+"px";tind.style.top=b.offsetTop+"px";tind.style.transform="translateX("+b.offsetLeft+"px)";
  if(jump){tind.getBoundingClientRect();tind.style.transition="";tabsPlaced=true}}
 function curTab(){return $('.tabs button[aria-selected="true"]')}
-$$(".tabs button").forEach(function(b){b.addEventListener("click",function(){placeTab(b)})});
+
 placeTab(curTab());
 addEventListener("resize",function(){placeTab(curTab(),true)});
 addEventListener("load",function(){placeTab(curTab(),true)});

@@ -12,9 +12,9 @@ const services = new Set([
 ]);
 const site = new URL("https://eli-media-co.pages.dev/");
 const maxBytes = 32_000;
-const scriptVersion = "52054fc0326897ea";
+const scriptVersion = "9e2a6218035f9d06";
 const siteHeaders = {
-  "Content-Security-Policy": "default-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-+MV/y/TERApesHqFGdK1xrNt4bPV7m6QgEfVG8a7Ir4=' 'sha256-LPsQWZZQ5yyw8TyqZtMG5jcdg5Zdlh89+2YJLXN7UDg=' 'sha256-Y6F9ZFfCujRBqQXGdXov1FMhpk396Q/6CTQmR8Ty4dw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; frame-src https://challenges.cloudflare.com https://drive.google.com https://player.vimeo.com https://www.youtube.com https://*.cloudflarestream.com; connect-src 'self' https://vimeo.com https://challenges.cloudflare.com; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-+MV/y/TERApesHqFGdK1xrNt4bPV7m6QgEfVG8a7Ir4=' 'sha256-LPsQWZZQ5yyw8TyqZtMG5jcdg5Zdlh89+2YJLXN7UDg=' 'sha256-Y6F9ZFfCujRBqQXGdXov1FMhpk396Q/6CTQmR8Ty4dw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; frame-src https://challenges.cloudflare.com https://player.mux.com https://drive.google.com https://player.vimeo.com https://www.youtube.com https://*.cloudflarestream.com; connect-src 'self' https://vimeo.com https://challenges.cloudflare.com; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Strict-Transport-Security": "max-age=31536000",

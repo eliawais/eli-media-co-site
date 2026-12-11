@@ -1,3 +1,4 @@
+import { backupScreen, backupClientResponse, exportRows, offlineRecovery } from "./backup.mjs";
 import { backupLead, leadId, statuses } from "./lead-data.mjs";
 import { BodyTooLarge, readLimitedText } from "./request-body.mjs";
 
@@ -74,12 +75,12 @@ function card(lead) {
     '</form></article>';
 }
 
-function html(body, status = 200) {
+function html(body, status = 200, headers = {}) {
   const css = "*,*:before,*:after{box-sizing:border-box}html{color-scheme:dark}body{font:16px/1.5 system-ui,sans-serif;background:#151310;color:#f4eee7;margin:0}main{width:min(100% - 2rem,60rem);margin:3rem auto}header,.card-head,nav,form,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}h1,h2,h3,p,dd{margin:0}h1{font-size:clamp(2rem,7vw,3.25rem);line-height:1.05}h2{font-size:1.22rem}h3{font-size:1rem}article,.empty{border:1px solid #484038;background:#211d19;border-radius:1rem;padding:1.3rem;margin:0 0 1rem}.meta,time,dt{color:#c3b8aa;font-size:.9rem}header,nav,footer,.notice{margin-bottom:1.2rem}nav{justify-content:flex-start;gap:.4rem}nav a,button,select{border-radius:.45rem;border:1px solid #5e4c3e;padding:.45rem .7rem;background:#282019;color:#fff;font:inherit}nav a[aria-current],button{background:#ffb264;color:#24150b;border-color:#ffb264;font-weight:650}a{color:#ffc18c}button{cursor:pointer}form{justify-content:flex-start;margin-top:1.1rem}form label{display:flex;align-items:center;gap:.5rem}dl{display:flex;flex-wrap:wrap;gap:.9rem 1.5rem;margin:1rem 0}dd,.refs a,.message{overflow-wrap:anywhere}.message{white-space:pre-wrap}.refs{margin-top:1rem}.refs ul{padding-left:1.2rem;margin:.2rem 0}.notice{color:#ffd3ae}a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid #fff;outline-offset:3px}";
   return new Response("<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\">" +
     '<meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title +
     "</title><style>" + css + "</style><body><main>" + body + "</main></body></html>", {
-    status, headers: { ...securityHeaders, "Content-Type": "text/html; charset=utf-8" },
+    status, headers: { ...securityHeaders, ...headers, "Content-Type": "text/html; charset=utf-8" },
   });
 }
 
@@ -104,7 +105,7 @@ async function listLeads(url, env) {
   const note = Object.hasOwn(flash, result) ? flash[result] : "";
   const footer = (page > 1 ? '<a href="' + escape(address(status, page - 1)) + '">Previous page</a>' : "") +
     (results.length > pageSize ? '<a href="' + escape(address(status, page + 1)) + '">Next page</a>' : "");
-  return html('<header><h1>Lead inbox</h1><a href="/cdn-cgi/access/logout">Sign out</a></header>' +
+  return html('<header><h1>Lead inbox</h1><div><a href="/backups">Backups</a> · <a href="/cdn-cgi/access/logout">Sign out</a></div></header>' +
     '<nav aria-label="Filter by status">' + nav + "</nav>" +
     (note ? '<p class="notice" role="status">' + note + "</p>" : "") +
     (results.length ? results.slice(0, pageSize).map(card).join("") : '<p class="empty">No inquiries to show.</p>') +
@@ -153,6 +154,13 @@ export default {
     }
     try {
       if (url.pathname === "/" && request.method === "GET") return await listLeads(url, env);
+      if (request.method === "GET" && url.pathname === "/backups") {
+        const policy = securityHeaders["Content-Security-Policy"] + "; script-src 'self'; connect-src 'self'";
+        return html(backupScreen(), 200, { "Content-Security-Policy": policy });
+      }
+      if (request.method === "GET" && url.pathname === "/backups/backup.js") return backupClientResponse(securityHeaders);
+      if (request.method === "GET" && url.pathname === "/backups/rows") return await exportRows(request, env, securityHeaders);
+      if (request.method === "GET" && url.pathname === "/backups/recovery.html") return await offlineRecovery(securityHeaders);
       const match = url.pathname.match(/^\/leads\/([^/]+)\/status$/);
       if (request.method === "POST" && match && leadId.test(match[1])) return await updateStatus(request, env, ctx, match[1]);
       return html("<h1>Page unavailable</h1>", 404);

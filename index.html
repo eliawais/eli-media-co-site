@@ -945,6 +945,10 @@ main[id],main section[id]{scroll-margin-top:84px} html{scroll-behavior:smooth}
 .skip-link{position:fixed;top:1rem;left:1rem;z-index:1000;transform:translateY(-300%);background:var(--bg);color:var(--text);padding:.7rem 1rem;border:2px solid var(--accent);border-radius:.5rem}
 .skip-link:focus{transform:none}
 #contact-check:empty{display:none}.mailrow #mailtxt{color:inherit}
+.featured .vid.short .frame:not(.xp){aspect-ratio:16/9}
+.featured .vid.short .frame.has-thumb{background-size:contain}
+.video-source{display:inline-block;margin-top:.45rem;color:var(--muted);font-size:.86rem;text-decoration:underline}
+@media(max-width:350px){.tabs button{padding-inline:4px;font-size:12px}}
 </style>
 <script>document.documentElement.className="js";try{document.documentElement.setAttribute("data-theme",localStorage.getItem("theme")||"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <script type="application/ld+json">
@@ -1045,12 +1049,14 @@ main[id],main section[id]{scroll-margin-top:84px} html{scroll-behavior:smooth}
   <div class="head">
    <h2>Selected <em>work</em></h2>
    <div class="tabs" role="tablist"><span class="tind" aria-hidden="true"></span>
-    <button role="tab" aria-selected="true" data-t="long" id="tab-long" aria-controls="g-long">Long-form</button>
+    <button role="tab" aria-selected="true" data-t="featured" id="tab-featured" aria-controls="g-featured">Featured</button>
+    <button role="tab" aria-selected="false" data-t="long" id="tab-long" aria-controls="g-long" tabindex="-1">Long-form</button>
     <button role="tab" aria-selected="false" data-t="short" id="tab-short" aria-controls="g-short" tabindex="-1">Shorts</button>
     <button role="tab" aria-selected="false" data-t="ads" id="tab-ads" aria-controls="g-ads" tabindex="-1">Ads &amp; UGC</button>
    </div>
   </div>
-  <div class="grid long" id="g-long" role="tabpanel" aria-labelledby="tab-long"></div>
+  <div class="grid long featured" id="g-featured" role="tabpanel" aria-labelledby="tab-featured"></div>
+  <div class="grid long" id="g-long" role="tabpanel" aria-labelledby="tab-long" hidden></div>
   <div class="grid short" id="g-short" role="tabpanel" aria-labelledby="tab-short" hidden></div>
   <div class="grid short" id="g-ads" role="tabpanel" aria-labelledby="tab-ads" hidden></div>
  </div>
@@ -1189,6 +1195,6 @@ main[id],main section[id]{scroll-margin-top:84px} html{scroll-behavior:smooth}
 <div class="cur" id="cr"><i></i></div>
 
 
-<script src="/assets/portfolio.js?v=52054fc0326897ea" defer></script>
+<script src="/assets/portfolio.js?v=9e2a6218035f9d06" defer></script>
 </body>
 </html>
