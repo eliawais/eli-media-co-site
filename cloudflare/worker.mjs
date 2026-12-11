@@ -145,6 +145,13 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/contact") return submitLead(request, env, ctx);
+    if (url.hostname === "eli-media-co.muhammadawaisj30.workers.dev" &&
+        (request.method === "GET" || request.method === "HEAD")) {
+      const destination = new URL("https://eli-media-co.pages.dev");
+      destination.pathname = url.pathname;
+      destination.search = url.search;
+      return Response.redirect(destination, 308);
+    }
     if (url.pathname === "/index.html") return Response.redirect(new URL("/" + url.search, url), 308);
     if (url.pathname !== "/") return new Response("Page not found", { status: 404 });
     if (request.method !== "GET" && request.method !== "HEAD") {
