@@ -7,14 +7,26 @@ The public site is [eli-media-co.pages.dev](https://eli-media-co.pages.dev/). Th
 - `index.html` holds the portfolio, CSS, and browser JavaScript.
 - `cloudflare/pages/_worker.js` forwards requests from the Pages project to the Worker through the `PORTFOLIO` service binding.
 - `cloudflare/worker.mjs` serves the portfolio and handles `POST /api/contact`.
-- `cloudflare/leads.sql` and `cloudflare/leads-backup.sql` initialize the two D1 databases.
+- `cloudflare/inbox.mjs` serves the private lead inbox through its separate Worker.
+- `cloudflare/leads.sql` and `cloudflare/leads-backup.sql` initialize the two D1 databases. Apply `cloudflare/migrations/001-intake.sql` to both and `cloudflare/migrations/002-email.sql` to the primary.
 - GitHub stores the source. A commit does not publish to Cloudflare by itself.
 
-The deployed Worker is `eli-media-co`. Its module upload uses `cloudflare/worker.mjs` as the main module and the root `index.html` as a `text/plain` module. The binding names are `LEADS` (eli-media-leads), `LEADS_BACKUP` (eli-media-leads-backup), and `CONTACT_LIMIT` (8 requests per 60 seconds per key and Cloudflare location). The scheduled trigger `*/15 * * * *` retries any backup writes that are pending. The Pages project uses a direct upload with an empty asset manifest and `cloudflare/pages/_worker.js` as `_worker.js`. It only needs redeployment when its routing code or Pages settings change. Deploy changes to `index.html` and `cloudflare/worker.mjs` to the Worker.
+The deployed Worker is `eli-media-co`. Its module upload uses `cloudflare/worker.mjs` as the main module and the root `index.html` as a `text/plain` module. The binding names are `LEADS` (eli-media-leads), `LEADS_BACKUP` (eli-media-leads-backup), and `CONTACT_LIMIT` (8 requests per 60 seconds per key and Cloudflare location). The scheduled trigger `*/15 * * * *` retries any backup writes that are pending. The Pages project uses a direct upload with an empty asset manifest and `cloudflare/pages/_worker.js` as `_worker.js`. It only needs redeployment when its routing code or Pages settings change. Upload `cloudflare/worker.mjs`, `cloudflare/lead-data.mjs`, `cloudflare/lead-alerts.mjs`, and `index.html` to the portfolio Worker. Upload `cloudflare/inbox.mjs` and `cloudflare/lead-data.mjs` to `eli-media-inbox` with `LEADS`, `LEADS_BACKUP`, and `OWNER_EMAIL` bindings.
 
 ## Contact inquiries
 
-Open Cloudflare's D1 dashboard, choose `eli-media-leads`, then open Studio and the `leads` table. Each inquiry has a submission ID, timestamp, contact fields, requested service, and message. The form acknowledges the saved primary row. A separate D1 database holds the backup, and `backed_up_at` in the primary marks a successful copy. D1 Time Travel provides point-in-time recovery within the account's retention window. There is no public inquiry listing or automatic email notification.
+Open the [private lead inbox](https://eli-media-inbox.muhammadawaisj30.workers.dev/) and request a one-time code using the owner's email. Use the status filters and save an inquiry as New, Replied, Quoted, or Closed. The public form collects optional company, USD budget range, deadline, and reference links in addition to the contact information and brief.
+
+The primary D1 database stores inquiries. The second D1 database backs up submissions and later status changes. The 15-minute scheduled trigger retries pending copies. D1 Time Travel provides an additional recovery window. Owners can also view raw leads in the primary database's D1 Studio.
+
+## Configure Gmail notifications
+
+The primary database queues one alert for every new lead. The Worker sends the alert in the background and retries delivery through its scheduled trigger. Gmail alerts contain a link to the private inbox and keep the client brief and contact data in Cloudflare.
+
+1. Create a standalone Google Apps Script project in the Gmail account that should send the alerts. Copy `cloudflare/gmail/Gmail-alerts.gs` into `Code.gs`. Set the manifest to `cloudflare/gmail/appsscript.json` to declare the send-only scope explicitly.
+2. Run `initializeAlerts` from the editor and approve MailApp access. In Project Settings → Script Properties, add `ALERT_TO` with the destination Gmail address. Copy the generated `GMAIL_ALERT_SECRET` into a secret of the same name in the `eli-media-co` Worker.
+3. Deploy the script as a Web app, with **Execute as me** and **Who has access: Anyone** so the Worker can reach it. The script authenticates the signed request before using MailApp. Set the resulting `/exec` URL as `GMAIL_ALERT_URL` in the portfolio Worker's Variables and Secrets.
+4. Submit a test inquiry, confirm it arrives in the owner's inbox, and remove the test inquiry from both databases.
 
 ## Portfolio media
 

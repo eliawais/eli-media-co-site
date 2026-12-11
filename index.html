@@ -939,6 +939,7 @@ html.lb-lock{overflow:hidden}
 .pic::before{top:14px;left:14px;border-right:0;border-bottom:0;border-top-left-radius:8px}
 .pic::after{bottom:14px;right:14px;border-left:0;border-top:0;border-bottom-right-radius:8px}
 .frame.has-thumb{background-color:#000}
+.fld select{color-scheme:light dark}.fld textarea.short-input{min-height:4.4rem}
 </style>
 <script>document.documentElement.className="js";try{document.documentElement.setAttribute("data-theme",localStorage.getItem("theme")||"dark")}catch(e){document.documentElement.setAttribute("data-theme","dark")}</script>
 <script type="application/ld+json">
@@ -1145,7 +1146,13 @@ html.lb-lock{overflow:hidden}
      <input type="hidden" name="need" id="need" value="">
     </div>
    </div>
-   <label class="fld"><span>Message</span><textarea name="message" maxlength="4000" placeholder="What are you making? Add the video length, your deadline and any reference links." required></textarea></label>
+   <div class="two">
+    <label class="fld"><span>Company <em class="opt">(optional)</em></span><input name="company" maxlength="160" placeholder="Company or brand" autocomplete="organization"></label>
+    <label class="fld"><span>Budget in USD <em class="opt">(optional)</em></span><select name="budget"><option value="">Select a range</option><option>Under $500</option><option>$500 to $1,499</option><option>$1,500 to $2,999</option><option>$3,000+</option><option>Not sure yet</option></select></label>
+   </div>
+   <label class="fld"><span>Target deadline <em class="opt">(optional)</em></span><input name="deadline" type="date"></label>
+   <label class="fld"><span>Reference links <em class="opt">(optional)</em></span><textarea class="short-input" name="reference_links" maxlength="2500" rows="2" spellcheck="false" placeholder="Up to five video, brand, or brief links"></textarea></label>
+   <label class="fld"><span>Message</span><textarea name="message" maxlength="4000" placeholder="What are you making? Tell me about the video, its audience and what you need delivered." required></textarea></label>
    <input class="hp" name="contact_ref" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" data-lpignore="true" data-1p-ignore="true">
    <p class="muted" style="font-size:.82rem">I’ll use these details to respond to your inquiry. Please leave out passwords and payment details.</p>
    <div id="msg" role="status" aria-live="polite"></div>
@@ -1663,11 +1670,11 @@ $("#mailtxt").textContent=EMAIL;
   if(!msg){mark(fld(f.message),"Please tell me about your project.");list.push("Message");first=first||f.message}
   if(list.length){m.classList.add("err");m.textContent="Please fill in these fields: "+list.join(", ")+".";if(first)first.focus({preventScroll:false});return}
   m.classList.remove("err");
-  var payload={name:name,email:email,phone:phone,service:f.need.value,message:msg,contact_ref:f.contact_ref.value};
+  var payload={name:name,email:email,phone:phone,service:f.need.value,message:msg,company:f.elements.company.value,budget:f.elements.budget.value,deadline:f.elements.deadline.value,reference_links:f.elements.reference_links.value,contact_ref:f.contact_ref.value};
   var fingerprint=JSON.stringify(payload);
   if(!pending||pending.fingerprint!==fingerprint){pending={id:crypto.randomUUID(),fingerprint:fingerprint}}
   payload.id=pending.id;
-  var body="Name: "+name+"\nEmail: "+email+(phone?"\nPhone: "+phone:"")+"\nNeed: "+payload.service+"\n\n"+msg;
+  var body="Name: "+name+"\nEmail: "+email+(phone?"\nPhone: "+phone:"")+"\nNeed: "+payload.service+(payload.company?"\nCompany: "+payload.company:"")+(payload.budget?"\nBudget: "+payload.budget:"")+(payload.deadline?"\nDeadline: "+payload.deadline:"")+(payload.reference_links?"\nReferences: "+payload.reference_links:"")+"\n\n"+msg;
   var mail="mailto:"+EMAIL+"?subject="+encodeURIComponent("New project: "+payload.service)+"&body="+encodeURIComponent(body);
   var label=sb.innerHTML;
   m.textContent="";sb.disabled=true;sb.textContent="Sending…";

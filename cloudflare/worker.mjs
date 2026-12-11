@@ -1,14 +1,14 @@
 import portfolio from "../index.html";
+import { notifyNewLead, retryLeadAlerts } from "./lead-alerts.mjs";
+import { backupLead, insertLead, leadFields, leadId, retryBackups } from "./lead-data.mjs";
 
-const fields = ["name", "email", "phone", "service", "message"];
+const requiredFields = ["name", "email", "phone", "service", "message"];
+const budgets = new Set(["", "Under $500", "$500 to $1,499", "$1,500 to $2,999", "$3,000+", "Not sure yet"]);
 const services = new Set([
   "Long-form video editing", "Short-form video editing", "Thumbnails", "Ads",
   "Growth Plan", "Authority Plan", "Starter Plan",
 ]);
 const maxBytes = 24_000;
-const idFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const insertLead = "INSERT INTO leads (id, created_at, name, email, phone, service, message) " +
-  "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING";
 
 function api(status, body, headers = {}) {
   return Response.json(body, {
@@ -46,29 +46,44 @@ async function readBody(request) {
 
 function normalize(data) {
   if (!data || typeof data !== "object" || Array.isArray(data) ||
-      typeof data.id !== "string" || !idFormat.test(data.id) ||
-      fields.some((key) => typeof data[key] !== "string")) {
+      typeof data.id !== "string" || !leadId.test(data.id) ||
+      requiredFields.some((key) => typeof data[key] !== "string") ||
+      leadFields.some((key) => data[key] != null && typeof data[key] !== "string")) {
     return null;
   }
-  const lead = { id: data.id.toLowerCase() };
-  for (const key of fields) lead[key] = data[key].trim();
+  const lead = { id: data.id.toLowerCase(), status: "New", status_version: 0 };
+  for (const key of leadFields) lead[key] = (data[key] ?? "").trim();
   if (!lead.name || lead.name.length > 120 || lead.email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email) ||
       lead.phone.length > 40 || (lead.phone && !/^\+?[\d\s().-]{6,}$/.test(lead.phone)) ||
       !services.has(lead.service) || !lead.message || lead.message.length > 4000) {
     return null;
   }
+  if (lead.company.length > 160) return { error: "Enter a company name under 160 characters." };
+  if (!budgets.has(lead.budget)) return { error: "Select a budget range from the list." };
+  if (lead.deadline) {
+    const date = new Date(lead.deadline);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lead.deadline) ||
+        Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== lead.deadline) {
+      return { error: "Enter a valid deadline or leave it blank." };
+    }
+  }
+  if (lead.reference_links) {
+    const links = lead.reference_links.split(/\s+/).filter(Boolean);
+    try {
+      if (links.length > 5 || lead.reference_links.length > 2500) throw new Error();
+      lead.reference_links = links.map((link) => {
+        const url = new URL(link);
+        if (!/^https?:\/\//i.test(link) || !["http:", "https:"].includes(url.protocol) ||
+            url.username || url.password) throw new Error();
+        return url.href;
+      }).join("\n");
+      if (lead.reference_links.length > 4000) throw new Error();
+    } catch {
+      return { error: "Enter up to five reference links starting with https:// or http://." };
+    }
+  }
   return lead;
-}
-
-function boundInsert(db, lead) {
-  return db.prepare(insertLead).bind(lead.id, lead.created_at, ...fields.map((key) => lead[key]));
-}
-
-async function backupLead(env, lead) {
-  await boundInsert(env.LEADS_BACKUP, lead).run();
-  await env.LEADS.prepare("UPDATE leads SET backed_up_at = ? WHERE id = ? AND backed_up_at IS NULL")
-    .bind(new Date().toISOString(), lead.id).run();
 }
 
 function logFailure(event) {
@@ -96,7 +111,7 @@ async function submitLead(request, env, ctx) {
   }
   if (data?.contact_ref) return api(400, { error: "Unable to submit this form." });
   const lead = normalize(data);
-  if (!lead) return api(400, { error: "Check the form fields and try again." });
+  if (!lead || lead.error) return api(400, { error: lead?.error ?? "Check the form fields and try again." });
 
   try {
     const ip = request.headers.get("CF-Connecting-IP");
@@ -109,36 +124,23 @@ async function submitLead(request, env, ctx) {
     }
 
     lead.created_at = new Date().toISOString();
-    const saved = await boundInsert(env.LEADS, lead).run();
+    const saved = await insertLead(env.LEADS, lead).run();
     if (!saved.meta.changes) {
       const existing = await env.LEADS.prepare("SELECT * FROM leads WHERE id = ?").bind(lead.id).first();
-      if (!existing || fields.some((key) => lead[key] !== existing[key])) {
+      if (!existing || leadFields.some((key) => lead[key] !== existing[key])) {
         return api(409, { error: "This submission ID has already been used." });
       }
       if (existing.backed_up_at) return api(200, { received: true });
-      lead.created_at = existing.created_at;
+      Object.assign(lead, existing);
     }
 
     ctx.waitUntil(backupLead(env, lead).catch(() => logFailure("lead_backup_deferred")));
+    ctx.waitUntil(notifyNewLead(env, lead.id).catch(() => logFailure("lead_email_deferred")));
     return api(200, { received: true });
   } catch {
     logFailure("lead_write_failed");
     return api(503, { error: "Sending is temporarily unavailable. Please try again or email me directly." });
   }
-}
-
-async function retryBackups(env) {
-  const { results } = await env.LEADS.prepare(
-    "SELECT * FROM leads WHERE backed_up_at IS NULL ORDER BY created_at, id LIMIT 50",
-  ).all();
-  if (!results.length) return;
-
-  // D1 batches are atomic. Mark the originals only after the second database commits.
-  await env.LEADS_BACKUP.batch(results.map((lead) => boundInsert(env.LEADS_BACKUP, lead)));
-  const now = new Date().toISOString();
-  await env.LEADS.batch(results.map((lead) => env.LEADS
-    .prepare("UPDATE leads SET backed_up_at = ? WHERE id = ? AND backed_up_at IS NULL")
-    .bind(now, lead.id)));
 }
 
 export default {
@@ -168,11 +170,12 @@ export default {
     });
   },
   async scheduled(_event, env) {
-    try {
-      await retryBackups(env);
-    } catch (error) {
-      logFailure("lead_backup_retry_failed");
-      throw error;
-    }
+    const tasks = [
+      ["lead_backup_retry_failed", retryBackups(env)],
+      ["lead_email_retry_failed", retryLeadAlerts(env)],
+    ];
+    const results = await Promise.allSettled(tasks.map(([, task]) => task));
+    results.forEach((result, index) => { if (result.status === "rejected") logFailure(tasks[index][0]); });
+    if (results.some((result) => result.status === "rejected")) throw new Error("Lead background work failed");
   },
 };
