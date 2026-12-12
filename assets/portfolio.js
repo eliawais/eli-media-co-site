@@ -2,7 +2,8 @@
 /* ===== EDIT HERE =====
    Use "mux" for a public Mux playback ID, "stream" for a Cloudflare Stream URL, or "mp4" for a direct HTTPS file.
    Use "poster" for a dedicated cover image. Existing Drive entries use their public file IDs. */
-var EMAIL="muhammadawaisj30@gmail.com";
+var fontsLink=document.getElementById("brand-fonts");if(fontsLink)fontsLink.media="all";
+var EMAIL="erev@eliawais.website";
 var PHOTO=""; /* your photo: a file name next to index.html (for example "eli.jpg"). Empty shows the EA monogram. */
 var LONG=[
  {drive:"1PIg_GuGOqCUq0bYlao7j7nxEgbckIc-E",title:"Is Paraguay South America’s most stable country?",meta:"YouTube documentary"},
@@ -68,12 +69,13 @@ function thumb(b,v){
   image.src=cover;return}
  if(v.drive){
   /* Google sometimes refuses a cover request; try other sizes and hosts before giving up */
-  var f0=b.querySelector(".frame"),w0=b.classList.contains("short")?520:960,id0=v.drive,tries=[
+  var f0=b.querySelector(".frame"),w0=b.classList.contains("short")||innerWidth<640?480:800,id0=v.drive,tries=[
+   "/covers/"+id0+"/"+w0,
    "https://drive.google.com/thumbnail?id="+id0+"&sz=w"+w0,"https://lh3.googleusercontent.com/d/"+id0+"=w"+w0,
    "https://drive.google.com/thumbnail?id="+id0+"&sz=w480","https://lh3.googleusercontent.com/d/"+id0+"=w480"],n0=0;
   (function next(){if(n0>=tries.length)return;var u0=tries[n0++],i0=new Image();
    i0.onload=function(){if(b.classList.contains("lift"))return;f0.style.backgroundImage='url("'+u0+'")';f0.classList.add("has-thumb")};
-   i0.onerror=next;i0.decoding="async";i0.src=u0})();
+   i0.onerror=next;i0.fetchPriority="low";i0.decoding="async";i0.src=u0})();
   return}
  if(!v.vimeo||!window.fetch)return;
  fetch("https://vimeo.com/api/oembed.json?width=960&url="+encodeURIComponent("https://vimeo.com/"+v.vimeo)).then(function(r){return r.json()}).then(function(d){
@@ -407,12 +409,14 @@ $$("[data-soc]").forEach(function(box){SOCIALS.forEach(function(s){
  var tm=$("#tmarq"),cs=[].slice.call(track.children),N=TESTIMONIALS.length,W=0,SP=0,x=0,vel=0,dragging=false,hov=false,foc=false,until=0,px=0,pt=0,last=0,vis=true;
  function measure(){W=cs[N].offsetLeft-cs[0].offsetLeft;SP=reduced?0:W/(N*9)}
  function put(){if(W){x=((x%W)+W)%W}track.style.transform="translate3d("+(-x)+"px,0,0)"}
- function frame(t){
+ var framePending=false;
+ function queueFrame(){if(vis&&!framePending&&!reduced){framePending=true;requestAnimationFrame(frame)}}
+ function frame(t){framePending=false;if(!vis)return;
   var dt=Math.min(.05,(t-(last||t))/1000);last=t;
   if(vis&&!dragging&&W){
    var paused=hov||foc||t<until,target=paused?0:SP;
    vel+=(target-vel)*Math.min(1,dt*3.2);x+=vel*dt;put()}
-  requestAnimationFrame(frame)}
+  queueFrame()}
  tm.addEventListener("pointerenter",function(e){if(e.pointerType==="mouse")hov=true});
  tm.addEventListener("pointerleave",function(e){if(e.pointerType==="mouse")hov=false});
  tm.addEventListener("focusin",function(){foc=true});tm.addEventListener("focusout",function(){foc=false});
@@ -421,10 +425,10 @@ $$("[data-soc]").forEach(function(box){SOCIALS.forEach(function(s){
  function release(e){if(!dragging)return;dragging=false;tm.classList.remove("drag");if(performance.now()-pt>90)vel=0;if(e&&e.pointerType&&e.pointerType!=="mouse")until=performance.now()+1200}
  tm.addEventListener("pointerup",release);tm.addEventListener("pointercancel",release);tm.addEventListener("lostpointercapture",function(){release()});
  tm.addEventListener("dragstart",function(e){e.preventDefault()});
- if(window.IntersectionObserver)new IntersectionObserver(function(en){vis=en[0].isIntersecting}).observe(tm);
+ if(window.IntersectionObserver)new IntersectionObserver(function(en){vis=en[0].isIntersecting;if(vis){last=0;queueFrame()}}).observe(tm);
  addEventListener("resize",function(){var f=W?x/W:0;measure();x=f*W;put()});
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){var f=W?x/W:0;measure();x=f*W});
- measure();put();requestAnimationFrame(frame);
+ measure();put();queueFrame();
 })();
 
 /* FAQ accordion: opens and closes with the same smooth animation; opening one closes the other */

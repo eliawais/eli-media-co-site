@@ -10,9 +10,10 @@ const services = new Set([
   "Long-form video editing", "Short-form video editing", "Thumbnails", "Ads",
   "Growth Plan", "Authority Plan", "Starter Plan",
 ]);
-const site = new URL("https://eli-media-co.pages.dev/");
+const site = new URL("https://eliawais.website/");
+const origins = new Set([site.origin, "https://www.eliawais.website", "https://eli-media-co.pages.dev"]);
 const maxBytes = 32_000;
-const scriptVersion = "9e2a6218035f9d06";
+const scriptVersion = "0a4e9cef3b69f149";
 const siteHeaders = {
   "Content-Security-Policy": "default-src 'none'; script-src 'self' https://challenges.cloudflare.com 'sha256-+MV/y/TERApesHqFGdK1xrNt4bPV7m6QgEfVG8a7Ir4=' 'sha256-LPsQWZZQ5yyw8TyqZtMG5jcdg5Zdlh89+2YJLXN7UDg=' 'sha256-Y6F9ZFfCujRBqQXGdXov1FMhpk396Q/6CTQmR8Ty4dw='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https:; media-src 'self' blob: https:; frame-src https://challenges.cloudflare.com https://player.mux.com https://drive.google.com https://player.vimeo.com https://www.youtube.com https://*.cloudflarestream.com; connect-src 'self' https://vimeo.com https://challenges.cloudflare.com; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
@@ -29,7 +30,7 @@ function api(status, body, headers = {}) {
   });
 }
 
-async function verifyContact(token, env) {
+async function verifyContact(token, env, hostname) {
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -39,7 +40,7 @@ async function verifyContact(token, env) {
   });
   if (!response.ok) throw new Error("Security check unavailable");
   const result = await response.json();
-  return result.success === true && result.hostname === site.hostname && result.action === "contact";
+  return result.success === true && result.hostname === hostname && result.action === "contact";
 }
 
 function normalize(data) {
@@ -92,7 +93,7 @@ async function submitLead(request, env, ctx) {
   if (request.method !== "POST") {
     return api(405, { error: "Method not allowed." }, { Allow: "POST" });
   }
-  if (new URL(request.url).origin !== site.origin || request.headers.get("Origin") !== site.origin) {
+  if (!origins.has(new URL(request.url).origin) || request.headers.get("Origin") !== new URL(request.url).origin) {
     return api(403, { error: "Submit the form from the portfolio." });
   }
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -125,7 +126,7 @@ async function submitLead(request, env, ctx) {
 
     if (token) {
       if (!env.TURNSTILE_SECRET) throw new Error("Security check unavailable");
-      if (!await verifyContact(token, env)) {
+      if (!await verifyContact(token, env, new URL(request.url).hostname)) {
         return api(403, { error: "The security check expired or was unsuccessful. Please try again." });
       }
     } else if (!(await env.CONTACT_QUICK_LIMIT.limit({ key })).success) {
@@ -152,18 +153,39 @@ async function submitLead(request, env, ctx) {
   }
 }
 
+// Only the public portfolio IDs can be requested, in two fixed sizes.
+const covers = new Set([...portfolioScript.matchAll(/\bdrive:\s*"([\w-]+)"/g)].map(m => m[1]));
+async function coverResponse(url, method, ctx) {
+  const m = url.pathname.match(/^\/covers\/([\w-]+)\/(480|800)$/);
+  if (!m || !covers.has(m[1])) return new Response(null, { status: 404 });
+  const key = new Request(new URL(url.pathname, url.origin));
+  const cache = caches.default;
+  let res = await cache.match(key);
+  if (!res) {
+    try {
+      const img = await fetch("https://lh3.googleusercontent.com/d/" + m[1] + "=w" + m[2], {signal: AbortSignal.timeout(2500)});
+      const type = (img.headers.get("Content-Type") || "").split(";")[0];
+      if (!img.ok || !/^image\/(jpeg|png|webp|avif)$/i.test(type)) throw new Error("Unavailable cover");
+      res = new Response(img.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400, s-maxage=604800", "X-Content-Type-Options": "nosniff" } });
+      ctx.waitUntil(cache.put(key, res.clone()).catch(() => {}));
+    } catch { return new Response(null, {status: 502, headers: {"Cache-Control":"no-store"}}); }
+  }
+  return method === "HEAD" ? new Response(null, {headers: res.headers}) : res;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === "/api/contact") return submitLead(request, env, ctx);
     const readable = request.method === "GET" || request.method === "HEAD";
-    if (url.origin !== site.origin && readable) {
+    if (!origins.has(url.origin) && readable) {
       const destination = new URL(site);
       destination.pathname = url.pathname;
       destination.search = url.search;
       return Response.redirect(destination, 308);
     }
-    if (url.pathname === "/index.html" && readable) return Response.redirect(new URL("/" + url.search, site), 308);
+    if (url.pathname === "/index.html" && readable) return Response.redirect(new URL("/" + url.search, url.origin), 308);
+    if (readable && url.pathname.startsWith("/covers/")) return coverResponse(url, request.method, ctx);
     if (url.pathname !== "/" && url.pathname !== "/assets/portfolio.js") {
       return new Response("Page not found", { status: 404, headers: siteHeaders });
     }
