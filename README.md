@@ -1,8 +1,16 @@
 # Eli Media Co. portfolio
 
-The public site is [eli-media-co.pages.dev](https://eli-media-co.pages.dev/). The former Workers and GitHub Pages addresses redirect to it.
+[Eli Awais, video editor](https://eliawais.website/), presents selected client work and editing examples at Eli Media Co.
+
+* [Short-form editing for Reels, TikTok and YouTube Shorts](https://eliawais.website/short-form-video-editor)
+* [AI UGC video ads](https://eliawais.website/ai-ugc-ads)
+* [AI video editing](https://eliawais.website/ai-video-editing)
+
+The Pages origin is [eli-media-co.pages.dev](https://eli-media-co.pages.dev/). The custom domain serves the public portfolio through Cloudflare.
 
 ## Source and deployment
+
+`cloudflare/seo.mjs` runs separately as `eli-portfolio-seo`. It updates the homepage HTML and serves the three service pages, robots.txt and both sitemap formats. Keep the sample videos in sync with `assets/portfolio.js` and check the homepage links after changing the service cards.
 
 - `index.html` holds the portfolio and CSS. `assets/portfolio.js` contains the cached browser JavaScript.
 - `cloudflare/pages/_worker.js` forwards requests from the Pages project to the Worker through the `PORTFOLIO` service binding.
